@@ -48,5 +48,47 @@ services:
       - .:/repo:ro
     restart: "no"
 
+  # -------------------------------------------------------------------
+  # Fase 2 — servidor MCP y tests. Perfil 'cowork': NO arrancan con
+  # 'docker compose up' (fase 1 queda igual). Se levantan a pedido:
+  #   docker compose --profile cowork up -d mcp
+  #   docker compose --profile cowork run --rm tests
+  # -------------------------------------------------------------------
+  mcp:
+    build:
+      context: .
+      dockerfile: cowork/Dockerfile
+    container_name: analog_utn_mcp
+    profiles: ["cowork"]
+    env_file: .env
+    environment:
+      PGHOST: db
+      MCP_ENABLED: ${MCP_ENABLED:-true}
+      MCP_TRANSPORT: ${MCP_TRANSPORT:-http}
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - .:/repo:ro
+    ports:
+      - "${MCP_PORT:-8765}:8000"   # usado por el puente en la fase 3
+
+  tests:
+    build:
+      context: .
+      dockerfile: cowork/Dockerfile
+    container_name: analog_utn_tests
+    profiles: ["cowork"]
+    env_file: .env
+    environment:
+      PGHOST: db
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - .:/repo:ro
+    command: ["pytest", "cowork/tests", "-v"]
+    restart: "no"
+
 volumes:
   pgdata:

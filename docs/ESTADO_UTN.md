@@ -62,6 +62,42 @@ Cierre de la entrega: **domingo 20/12/2026 23:59**.
 
 ---
 
+## Fase 2 — MCP y freno humano ✅ código + validación local (17/12/2026)
+
+**Hecho (paquete `cowork/`):**
+
+- `cowork/mcp_server.py`: servidor FastMCP (transporte HTTP) con los 5 Resources de
+  solo lectura (`analog://cells|campaigns|profiles|interpretations|proposals/pending`)
+  y las 4 tools.
+- Las 4 tools con contratos Pydantic de valores cerrados (`cowork/contracts.py`):
+  `proponer_cambio_campana`, `proponer_filtro_perfil`, `proponer_interpretacion`
+  (no escriben; calculan el diff) y `confirmar_propuesta` (única escritura).
+- Freno humano: `AWAITING_HUMAN_APPROVAL → COMMITTED | CANCELLED_BY_HUMAN |
+  EXPIRED (30 min) | STALE`; rol líder, revisor ≠ proponente; `base_version` para STALE.
+- `audit_trace` con hash encadenado append-only (`cowork/audit.py`): `ts` fuera del
+  hash y `selected_ids`/`payload` como texto canónico, para que la cadena se recalcule
+  idéntica leída desde la base. Exportador `cowork/export_audit.py` → `audit_trace.jsonl`.
+- `proponer_interpretacion` reutiliza `backend/analyst` (`interpret` + `checker.py`);
+  provider por fábrica (sin claves → `NoLLMProvider`; Ollama/Groq en fase 3).
+- `cowork/repo.py`: `PgRepository` (rol `mcp_rw`) y `FakeRepository` (en memoria).
+- `docker-compose.yml`: servicios `mcp` y `tests` bajo perfil `cowork`; el
+  `docker compose up` de fase 1 queda igual (solo `db` + `seed`).
+
+**Verificado (26/26 tests; PostgreSQL 16 real con el `01_schema.sql` y `02_roles.sh` del repo):**
+
+- Prueba 3 (freno humano): aprobado, rechazado, autoaprobación bloqueada, rol no
+  autorizado, `EXPIRED`, `STALE`, valor inválido del LLM rechazado por Pydantic, filtro
+  de pendiente (el diff lista las celdas que salen) y cadena de hash válida leída desde
+  la base.
+- Prueba 1 (a nivel base): `bridge_ro` no puede escribir; `mcp_rw` no puede
+  UPDATE/DELETE `audit_trace` ni escribir `cells`; una propuesta y un rechazo no mutan
+  las tablas de negocio (conteo antes = después).
+- 13 tests de lógica (sin base) + 13 contra PostgreSQL. **Falta** correrlos en la VM 201
+  (bloqueado por autorización de clave ssh; ver Abiertos).
+- El 503 con el MCP apagado depende del puente FastAPI → diferido a la fase 3 (acordado).
+
+---
+
 ## Decisiones y respuestas (del documento de diseño)
 
 - Nombre del repo nuevo: `analog-finder-cowork-utn` (propuesta a confirmar).
@@ -70,18 +106,25 @@ Cierre de la entrega: **domingo 20/12/2026 23:59**.
   `proponer_filtro_perfil`; el `hard_filters` del perfil sigue en 12° por
   config — el 15° es el ejemplo del informe).
 
-## Abiertos (no frenan la fase 2)
+## Abiertos
 
-- [ ] Confirmar el nombre `analog-finder-cowork-utn`.
+- [ ] **Deploy fase 2 en la VM 201:** autorizar la clave ssh de la notebook en
+      `root@10.0.0.25` (hoy entra por password; la `id_ed25519` no está en
+      `authorized_keys`). Sin eso no puedo correr los tests en la VM.
 - [ ] IP real de la VM 100 (Ollama) en la LAN; se verifica al arrancar la fase 3.
 - [ ] Clave de Groq (hackathon o nueva para el curso). Va solo en el `.env` de
       la VM 201. Hace falta recién en la fase 3.
 
 ---
 
-## Próxima fase — Fase 2: MCP y freno humano (13–14/12)
+## Próxima fase — Fase 3: Puente, skills y LLM
 
-Servidor FastMCP con Resources de solo lectura, las 4 tools
-(`proponer_cambio_campana`, `proponer_filtro_perfil`, `proponer_interpretacion`,
-`confirmar_propuesta`), dos roles, vencimiento, `STALE` y auditoría con hash
-encadenado. **Parada:** tests de las pruebas 1 y 3 en verde.
+Puente FastAPI como **cliente MCP** por HTTP (rol `bridge_ro`), `skill_router`,
+3 `SKILL.md` + 1 esqueleto (`registrar_nota_campo`), `llm_router` con Ollama (VM 100)
+y Groq de respaldo. Acá entra el test de la Prueba 2 (selección → skill) y el **503**
+con el MCP apagado/`MCP_ENABLED=false` (parte de la Prueba 1 que se difirió). **Parada:**
+test de la prueba 2 y demo por API.
+
+Una vez autorizada la clave ssh (ver Abiertos), se corre primero el deploy de la fase 2
+en la VM 201: `docker compose up -d db` + `docker compose --profile cowork run --rm tests`
+(pruebas 1 y 3 en verde contra la base del compose).

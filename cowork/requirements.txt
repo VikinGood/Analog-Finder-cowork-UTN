@@ -1,0 +1,9 @@
+# cowork (fase 2) — servidor MCP y freno humano.
+# AI use disclosure: generated with AI assistance; reviewed by the team.
+
+fastmcp>=2.3           # FastMCP (Resources + tools + transporte HTTP)
+psycopg[binary]>=3.1   # PostgreSQL 16 (mismo cliente que db/seed)
+pydantic>=2.5          # contratos con valores cerrados
+python-dotenv>=1.0     # lee .env en los tests
+httpx>=0.27            # proveedor Groq (se usa en fase 3)
+pytest>=8.0
