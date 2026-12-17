@@ -1,0 +1,35 @@
+#!/bin/bash
+# =====================================================================
+# Hook anticlaves — bloquea el commit si aparecen claves o contraseñas.
+# Activar una vez en el repo:  git config core.hooksPath .githooks
+# =====================================================================
+set -u
+
+# Patrones de claves de los proveedores del curso + contraseñas de PostgreSQL.
+PATTERNS='gsk_[A-Za-z0-9]|sk-or-[A-Za-z0-9]|hf_[A-Za-z0-9]|sk-ant-[A-Za-z0-9]|POSTGRES_PASSWORD=.+|BRIDGE_RO_PASSWORD=.+|MCP_RW_PASSWORD=.+|PASSWORD=[A-Za-z0-9]'
+
+# Solo archivos en staging (añadidos/modificados), nunca .env.example.
+files=$(git diff --cached --name-only --diff-filter=ACM | grep -v -E '(^|/)\.env\.example$' || true)
+[ -z "$files" ] && exit 0
+
+hits=""
+for f in $files; do
+    [ -f "$f" ] || continue
+    # saltar binarios
+    if git diff --cached -- "$f" | grep -Iq .; then
+        m=$(git diff --cached -- "$f" | grep -nE "^\+" | grep -E "$PATTERNS" || true)
+        if [ -n "$m" ]; then
+            hits="${hits}\n--- $f ---\n${m}"
+        fi
+    fi
+done
+
+if [ -n "$hits" ]; then
+    echo "❌ Commit bloqueado: posibles claves o contraseñas en el cambio."
+    echo -e "$hits"
+    echo
+    echo "Sacá la clave, usá .env (que está en .gitignore) y volvé a intentar."
+    echo "Si es un falso positivo puntual: git commit --no-verify"
+    exit 1
+fi
+exit 0

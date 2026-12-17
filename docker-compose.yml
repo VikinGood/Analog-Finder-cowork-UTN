@@ -1,0 +1,52 @@
+# =====================================================================
+# Analog Finder Co-Work (Entrega 2, UTN FRBA) — Fase 1: base de datos.
+#
+#   docker compose up
+#
+# levanta PostgreSQL 16, aplica esquema + roles y carga las celdas, los
+# perfiles y los usuarios demo. Al terminar el servicio `seed`, la base
+# queda con datos (parada de la fase 1).
+#
+# Las claves salen de .env (copiá .env.example a .env). El .env nunca se
+# versiona.
+# =====================================================================
+
+services:
+  db:
+    image: postgres:16
+    container_name: analog_utn_db
+    env_file: .env
+    environment:
+      # claves de los roles de aplicación, usadas por db/init/02_roles.sh
+      BRIDGE_RO_PASSWORD: ${BRIDGE_RO_PASSWORD}
+      MCP_RW_PASSWORD: ${MCP_RW_PASSWORD}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      # scripts de init: corren solo la primera vez (volumen vacío)
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  seed:
+    build:
+      context: .
+      dockerfile: db/seed/Dockerfile
+    container_name: analog_utn_seed
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      # conecta como dueño de las tablas para cargar cells (solo lectura luego)
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+    volumes:
+      # el repo entra de solo lectura; el cargador lee los datos del hackathon
+      - .:/repo:ro
+    restart: "no"
+
+volumes:
+  pgdata:
