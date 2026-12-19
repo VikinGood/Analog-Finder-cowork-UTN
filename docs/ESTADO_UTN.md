@@ -41,10 +41,6 @@ Cierre de la entrega: **domingo 20/12/2026 23:59**.
   `mcp_rw` UPDATE `cells` → denegado; INSERT `campaigns` → OK; INSERT
   `audit_trace` → OK; UPDATE/DELETE `audit_trace` → denegado.
 
-> Nota: la prueba se hizo con un PostgreSQL 16 local porque el sandbox no tenía
-> daemon de Docker. El `docker-compose.yml` pasó `docker compose config`; en la
-> VM 201 (con Docker) el arranque es el mismo flujo ya validado.
-
 **Formato real de los datos (para fases siguientes):**
 
 - Cada perfil es un GeoJSON `FeatureCollection` en
@@ -92,9 +88,64 @@ Cierre de la entrega: **domingo 20/12/2026 23:59**.
 - Prueba 1 (a nivel base): `bridge_ro` no puede escribir; `mcp_rw` no puede
   UPDATE/DELETE `audit_trace` ni escribir `cells`; una propuesta y un rechazo no mutan
   las tablas de negocio (conteo antes = después).
-- 13 tests de lógica (sin base) + 13 contra PostgreSQL. **Falta** correrlos en la VM 201
-  (bloqueado por autorización de clave ssh; ver Abiertos).
-- El 503 con el MCP apagado depende del puente FastAPI → diferido a la fase 3 (acordado).
+- 13 tests de lógica (sin base) + 13 contra PostgreSQL.
+- **Deploy en la VM 201 confirmado en la fase 3** (ver abajo): la clave ssh de la
+  notebook quedó autorizada y los **26/26** corren en verde contra la base del compose.
+
+---
+
+## Fase 3 — Puente, skills y LLM ✅ (19/12/2026)
+
+**Hecho (paquete `cowork/`):**
+
+- `cowork/bridge.py` (FastAPI): **CLIENTE MCP por HTTP** (rol de red `bridge_ro`).
+  **Nunca escribe en negocio.** No importa las funciones del MCP: habla por HTTP, así
+  apagar el MCP sí bloquea. Rutas `POST /cowork/intent`, `POST /cowork/approve`,
+  `GET /health`. Al LLM le pasa **solo las celdas seleccionadas** (las lee de los
+  Resources del MCP). Responde **503** si `MCP_ENABLED=false` o el contenedor MCP está caído.
+- `cowork/skill_router.py`: elige la skill con **reglas deterministas** por disparador +
+  vista (sin tokens), leyendo el catálogo del frontmatter de las `SKILL.md`. Solo si hay
+  empate o ninguna coincide consulta al **SLM qwen2.5:3b** (vía `llm_router`); sin SLM
+  disponible cae al default de **solo lectura** (`auditar_candidatos`, nunca escribe).
+  La skill elegida y el motivo viajan a `audit_trace`.
+- `cowork/llm_router.py`: cadena **Ollama (VM 100) → Groq** (OpenAI-compatible, sincrónico).
+  Sin ningún proveedor configurado responde en modo determinista (equivalente a
+  `NoLLMProvider`). Claves solo del `.env` de la VM 201.
+- `cowork/skills/` — 3 `SKILL.md` implementadas + 1 esqueleto, cada una con su
+  frontmatter (disparadores, vistas, tools permitidas, read_only, implemented):
+  `planificar_campana` (tools `proponer_cambio_campana`, `proponer_filtro_perfil`),
+  `curar_interpretacion` (tool `proponer_interpretacion`), `auditar_candidatos`
+  (solo lectura, sin tools) y `registrar_nota_campo` (**esqueleto**, `proponer_nota_campo`
+  no implementada).
+- `cowork/demo/`: `seed_demo_campaign.py` (crea la campaña demo `CMP-001` Atacama-rover
+  sobre mars_base; la carga de fase 1 no crea campañas) y `demo_api.py` (demo por API
+  end-to-end).
+- `cowork/mcp_server.py`: el `__main__` ahora enlaza `0.0.0.0:8000` con path `/mcp/`
+  (host/puerto/path por entorno) para que el contenedor del puente lo alcance por la red
+  del compose.
+- `docker-compose.yml`: nuevo servicio `bridge` bajo perfil `cowork` (uvicorn,
+  `MCP_URL=http://mcp:8000/mcp/`, repo montado en `/repo`); el `mcp` expone 0.0.0.0.
+- `cowork/requirements.txt`: se suman `fastapi` y `uvicorn`.
+
+**Verificado en la VM 201 (base real del compose):**
+
+- **42/42 tests en verde** (`docker compose --profile cowork run --rm tests`):
+  los 26 de la fase 2 + **11 de la Prueba 2** (`test_prueba2.py`) + **5 del puente**
+  (`test_prueba1_puente.py`).
+- **Prueba 2 (selección + skill)**: el router acierta la skill para 6 intenciones;
+  el mismo `selected_ids` con 3 intenciones distintas carga 3 skills distintas; el
+  contexto que el puente arma para el LLM contiene **solo** los IDs seleccionados
+  (ninguna celda no seleccionada se filtra).
+- **Prueba 1 — 503 (parte diferida de la fase 2), cerrada**: unit con `MCP_ENABLED=false`
+  y con el MCP caído (el puente responde 503 y no intenta ninguna tool). **Evidencia en
+  vivo**: con `docker compose stop mcp`, `POST /cowork/intent` → **HTTP 503** y la base
+  de negocio queda igual.
+- **Demo por API** (`cowork/demo/demo_api.py` contra el puente por HTTP):
+  `GET /health` → `mcp_reachable: true`; intent "compará…" → `auditar_candidatos`
+  (tabla, solo lectura); intent "sumá…" → `planificar_campana` → propuesta
+  `AWAITING_HUMAN_APPROVAL` con diff; autoaprobación → rechazada; líder aprueba →
+  `COMMITTED` con `json_patch`. Resultado en base: `campaign_items` CMP-001 = 2
+  `shortlisted`; `audit_trace` = proposal/decision×2/commit (cadena completa).
 
 ---
 
@@ -108,23 +159,22 @@ Cierre de la entrega: **domingo 20/12/2026 23:59**.
 
 ## Abiertos
 
-- [ ] **Deploy fase 2 en la VM 201:** autorizar la clave ssh de la notebook en
-      `root@10.0.0.25` (hoy entra por password; la `id_ed25519` no está en
-      `authorized_keys`). Sin eso no puedo correr los tests en la VM.
-- [ ] IP real de la VM 100 (Ollama) en la LAN; se verifica al arrancar la fase 3.
-- [ ] Clave de Groq (hackathon o nueva para el curso). Va solo en el `.env` de
-      la VM 201. Hace falta recién en la fase 3.
+- [ ] **Datos del `.env` de la VM 201 para la demo con LLM real** (no bloquean la fase 3,
+      que corre en modo determinista): **IP real de la VM 100** (Ollama en la LAN,
+      `OLLAMA_BASE_URL`, puerto 11434) y **`GROQ_API_KEY`**. Con eso, la cadena
+      Ollama→Groq y el fallback multi-proveedor (Prueba 4) se evidencian en la fase 5.
+- [x] Deploy de la fase 2 en la VM 201 (clave ssh autorizada; 26/26 en verde en la VM).
+- [x] 503 del puente (`MCP_ENABLED=false` / MCP caído) — cerrado en la fase 3.
 
 ---
 
-## Próxima fase — Fase 3: Puente, skills y LLM
+## Próxima fase — Fase 4: Panel Co-Work
 
-Puente FastAPI como **cliente MCP** por HTTP (rol `bridge_ro`), `skill_router`,
-3 `SKILL.md` + 1 esqueleto (`registrar_nota_campo`), `llm_router` con Ollama (VM 100)
-y Groq de respaldo. Acá entra el test de la Prueba 2 (selección → skill) y el **503**
-con el MCP apagado/`MCP_ENABLED=false` (parte de la Prueba 1 que se difirió). **Parada:**
-test de la prueba 2 y demo por API.
+Lo arma Antigravity con prompts que prepara Claude, sobre el frontend React original:
+selección en el mapa, caja de intención, tarjeta de diff, aprobación solo para el líder,
+cambio de rol. El puente ya expone `POST /cowork/intent` y `POST /cowork/approve`; el
+panel consume esas rutas. **Parada:** flujo completo en el navegador.
 
-Una vez autorizada la clave ssh (ver Abiertos), se corre primero el deploy de la fase 2
-en la VM 201: `docker compose up -d db` + `docker compose --profile cowork run --rm tests`
-(pruebas 1 y 3 en verde contra la base del compose).
+Para levantar el stack de co-work en la VM 201:
+`docker compose --profile cowork up -d mcp bridge` (puente en `:8080`, MCP en `:8765`).
+Tests: `docker compose --profile cowork run --rm tests` (42/42).

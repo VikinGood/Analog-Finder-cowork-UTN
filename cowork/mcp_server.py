@@ -7,7 +7,7 @@ Las tools proponer_* calculan el diff y crean una propuesta; no escriben en nego
 
 Correr (en la VM 201, con la base del compose arriba):
     MCP_ENABLED=true PGHOST=localhost python -m cowork.mcp_server
-El puente de la fase 3 lo consume como cliente MCP por HTTP.
+El puente de la fase 3 lo consume como cliente MCP por HTTP (http://mcp:8000/mcp/).
 """
 
 from __future__ import annotations
@@ -138,6 +138,13 @@ def confirmar_propuesta(proposal_id: str, approved: bool, reviewed_by: str, role
 
 
 if __name__ == "__main__":
-    # transporte HTTP (streamable) para el puente de la fase 3
+    # transporte HTTP (streamable) para el puente de la fase 3.
+    # host 0.0.0.0 para que el contenedor del puente lo alcance por la red del compose.
     transport = os.environ.get("MCP_TRANSPORT", "streamable-http")
-    mcp.run(transport=transport)
+    if transport in ("http", "streamable-http", "sse"):
+        host = os.environ.get("MCP_HOST", "0.0.0.0")
+        port = int(os.environ.get("MCP_PORT_INTERNAL", "8000"))
+        path = os.environ.get("MCP_PATH", "/mcp/")
+        mcp.run(transport=transport, host=host, port=port, path=path)
+    else:
+        mcp.run(transport=transport)

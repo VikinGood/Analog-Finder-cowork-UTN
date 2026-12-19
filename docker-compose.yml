@@ -65,6 +65,9 @@ services:
       PGHOST: db
       MCP_ENABLED: ${MCP_ENABLED:-true}
       MCP_TRANSPORT: ${MCP_TRANSPORT:-http}
+      MCP_HOST: 0.0.0.0
+      MCP_PORT_INTERNAL: "8000"
+      MCP_PATH: /mcp/
     depends_on:
       db:
         condition: service_healthy
@@ -89,6 +92,32 @@ services:
       - .:/repo:ro
     command: ["pytest", "cowork/tests", "-v"]
     restart: "no"
+
+  # -------------------------------------------------------------------
+  # Fase 3 — puente FastAPI (CLIENTE MCP por HTTP, rol de red bridge_ro).
+  # Nunca escribe en negocio: habla HTTP con el MCP; apagar el MCP (o
+  # MCP_ENABLED=false) lo deja en 503. Se levanta a pedido:
+  #   docker compose --profile cowork up -d mcp bridge
+  # -------------------------------------------------------------------
+  bridge:
+    build:
+      context: .
+      dockerfile: cowork/Dockerfile
+    container_name: analog_utn_bridge
+    profiles: ["cowork"]
+    env_file: .env
+    environment:
+      MCP_URL: ${MCP_URL:-http://mcp:8000/mcp/}
+      MCP_ENABLED: ${MCP_ENABLED:-true}
+      # OLLAMA_* y GROQ_* se leen del .env (env_file) — claves solo acá, nunca en el repo
+    depends_on:
+      mcp:
+        condition: service_started
+    volumes:
+      - .:/repo:ro
+    command: ["uvicorn", "cowork.bridge:app", "--host", "0.0.0.0", "--port", "8000"]
+    ports:
+      - "${BRIDGE_PORT:-8080}:8000"
 
 volumes:
   pgdata:
