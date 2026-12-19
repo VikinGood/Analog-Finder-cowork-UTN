@@ -171,6 +171,16 @@ def test_prompt_solo_celdas_seleccionadas(client_fakes):
                               {"campaign_id": "CMP-1", "add": seleccionadas, "proposed_by": "analista1"})]
 
 
+def test_get_campaign_solo_lectura(client_fakes):
+    client, gw, router = client_fakes
+    resp = client.get("/cowork/campaign/CMP-1")
+    assert resp.status_code == 200, resp.text
+    data = resp.json()
+    assert data["campaign"]["campaign_id"] == "CMP-1"
+    assert data["campaign"]["profile_id"] == "mars_base"
+    assert gw.tool_calls == []
+
+
 def test_intent_carga_skill_y_propone(client_fakes):
     client, gw, router = client_fakes
     body = {

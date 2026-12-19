@@ -124,6 +124,22 @@ def test_approve_503_con_mcp_caido(monkeypatch):
     assert gw.tool_calls == []
 
 
+def test_get_campaign_503_con_flag_apagado(monkeypatch):
+    monkeypatch.setenv("MCP_ENABLED", "false")
+    gw = RecordingGateway(down=False)
+    client = _mk_client(gw)
+    resp = client.get("/cowork/campaign/CMP-1")
+    assert resp.status_code == 503
+
+
+def test_get_campaign_503_con_mcp_caido(monkeypatch):
+    monkeypatch.setenv("MCP_ENABLED", "true")
+    gw = RecordingGateway(down=True)
+    client = _mk_client(gw)
+    resp = client.get("/cowork/campaign/CMP-1")
+    assert resp.status_code == 503
+
+
 def test_health_reporta_estado(monkeypatch):
     monkeypatch.setenv("MCP_ENABLED", "true")
     gw = RecordingGateway(down=False)

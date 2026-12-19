@@ -247,6 +247,20 @@ async def health(gw: MCPGateway = Depends(get_gateway), router: LLMRouter = Depe
             "mcp_reachable": reachable, "llm": router.status()}
 
 
+@app.get("/cowork/campaign/{campaign_id}")
+async def cowork_campaign(campaign_id: str, gw: MCPGateway = Depends(get_gateway)):
+    """Solo lectura: estado actual de la campaña (campaña, perfil e ítems) desde el
+    Resource del MCP, para que el panel pinte la lista corta. No escribe."""
+    _require_enabled()
+    try:
+        data = await gw.read_campaign(campaign_id)
+    except MCPUnavailable as exc:
+        raise HTTPException(status_code=503, detail=str(exc))
+    if isinstance(data, dict) and data.get("error"):
+        raise HTTPException(status_code=404, detail=data["error"])
+    return data
+
+
 @app.post("/cowork/intent")
 async def cowork_intent(payload: IntentPayload,
                         gw: MCPGateway = Depends(get_gateway),
