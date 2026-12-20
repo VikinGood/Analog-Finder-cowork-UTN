@@ -1,4 +1,4 @@
-# Capturas del panel Co-Work — evidencia Prueba 2/3/4 (fase 5)
+# Capturas del panel Co-Work — evidencia Prueba 1/2/3 (fase 5)
 
 Capturas pendientes de generar manualmente (flujo en vivo contra el puente).
 
@@ -20,11 +20,13 @@ Abrir el navegador en la URL que imprime Vite (por defecto http://localhost:5173
 1. `01_flujo_commit.png` — Rol analista1: seleccionar celdas mars_base de CMP-001,
    intención "sumá estas a la campaña" → tarjeta de diff (propuesta
    AWAITING_HUMAN_APPROVAL); cambiar a lider1 y aprobar → estado COMMITTED.
-2. `02_estado_503.png` — Con `docker compose --profile cowork stop mcp`, recargar el
-   panel: bloqueo total en 503 (ningún botón escribe).
-   (Reanudar con `docker compose --profile cowork start mcp`.)
-3. `03_tabla_auditoria.png` — Tabla de auditoría (solo lectura) con la cadena
-   proposal → decision → commit de CMP-001.
+2. `02_estado_503.png` — En la VM: `docker compose --profile cowork stop mcp`; recargar
+   el panel → bloqueo total en 503 (ningún botón escribe).
+   Reanudar con `docker compose --profile cowork start mcp`.
+3. `03_tabla_auditoria.png` — Tabla de auditoría del panel (solo lectura): seleccionar
+   celdas e intención "compará estos candidatos, ¿qué riesgos hay?" (skill
+   `auditar_candidatos`, nunca escribe) → tabla de riesgos de las celdas seleccionadas.
 
-La evidencia automática de estas mismas propiedades ya está en
-`../pytest_filtro_gandalf.txt` (4/4) y `../audit_trace.jsonl` (cadena válida).
+Nota: la cadena de hash proposal → decision → commit NO es una tabla del panel; está
+en `../audit_trace.jsonl` (ya capturada, verificada VÁLIDA). La evidencia automática de
+las 4 Pruebas está en `../pytest_filtro_gandalf.txt` (4/4).
