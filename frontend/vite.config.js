@@ -2,7 +2,7 @@
 import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 
-// base './' makes the build work on GitHub Pages under /<repo>/ and from any static server.
+// base './' makes the build work from any static server (including a subpath).
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
   const bridgeTarget = env.VITE_BRIDGE_URL || 'http://10.0.0.25:8080';

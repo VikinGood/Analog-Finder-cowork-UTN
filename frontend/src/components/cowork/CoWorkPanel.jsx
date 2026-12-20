@@ -605,7 +605,7 @@ export default function CoWorkPanel({
             disabled={disabled || intentLoading}
             onClick={() => handleQuickAction('add')}
           >
-            Sumar a campaña
+            Sumar a la campaña
           </button>
           <button
             type="button"
