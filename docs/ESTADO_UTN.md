@@ -204,7 +204,7 @@ Cierre de la entrega: **domingo 20/12/2026 23:59**.
 - `cowork/tests/test_filtro_gandalf.py`: las **4 Pruebas del Filtro Gandalf** como
   asserts con evidencia, reutilizando lo ya verde (puente, `skill_router`,
   `service`/`repo` contra la base del compose, `audit`) y agregando la Prueba 4.
-  Suite total: **49/49 en verde, exit 0** (45 previos + 4 Pruebas Gandalf).
+  Suite total: **50/50 en verde, exit 0** (45 previos + 4 Pruebas Gandalf + 1 de regresión).
   - P1 Cero botones ciegos: 503 con `MCP_ENABLED=false` y con el MCP caído (sin tool
     calls), `bridge_ro` no puede escribir, y tabla antes/después (propuesta + rechazo
     no mutan negocio; la propuesta/rechazo sí quedan como control).
@@ -225,8 +225,15 @@ Cierre de la entrega: **domingo 20/12/2026 23:59**.
     `audit_export.txt` confirma **cadena de hash VÁLIDA** desde el génesis.
   - `escaneo_claves.txt` — escaneo LIMPIO (0 coincidencias, 154 archivos; allowlist
     `.env`, `.env.example`, `.githooks/pre-commit`).
-  - `capturas/` — **pendiente (manual, Guillermo)**: flujo selección→propuesta→
+  - `capturas/` — flujo selección→propuesta→
     aprobación→COMMITTED, estado 503 y tabla de auditoría.
+
+**Fix (bug pre-existente, detectado al capturar):** `analog://proposals/pending` del MCP no
+serializaba los `datetime` (`expires_at`/`created_at`); como `/health` del puente lee ese
+recurso, **cualquier propuesta pendiente dejaba el panel en 503** (justo el estado normal del
+freno humano). Corregido en `cowork/service.py` (serializa datetime) + **test de regresión**
+(`cowork/tests/test_regresion_pending.py`). Verificado en vivo: con una propuesta pendiente,
+`/health` → `mcp_reachable: true`. `.gitignore` ahora ignora `.env.bak*`.
 
 **Prerequisito P4 — `GROQ_API_KEY`:** **ausente/vacía** en el `.env` de la VM 201. P4 se
 evidenció con fallback **SIMULADO** (marcado como tal). Con la key real en el `.env` se
@@ -257,11 +264,11 @@ copia de la VM. GitHub Pages está fuera de alcance (regla 9); **no se commiteó
 
 ## Próxima fase — Fase 6: Informe y entrega
 
-Fase 5 cerrada: `test_filtro_gandalf.py` (4 Pruebas), suite **49/49 exit 0**, evidencia en
-`cowork/evidencia/` (falta solo `capturas/`, manual). Falta: informe 15–20 páginas +
+Fase 5 cerrada: `test_filtro_gandalf.py` (4 Pruebas), suite **50/50 exit 0**, evidencia en
+`cowork/evidencia/` (capturas incluidas). Falta: informe 15–20 páginas +
 README + subida al campus.
 
 Para reproducir en la VM 201:
 `docker compose --profile cowork up -d mcp bridge` (puente en `:8080`, MCP en `:8765`).
-Tests del backend: `docker compose --profile cowork run --rm tests` (49/49).
+Tests del backend: `docker compose --profile cowork run --rm tests` (50/50).
 Panel (en la notebook): `cd frontend; npm run dev` (proxy a `http://10.0.0.25:8080`).
