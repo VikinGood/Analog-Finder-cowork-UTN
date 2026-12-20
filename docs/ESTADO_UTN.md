@@ -149,6 +149,54 @@ Cierre de la entrega: **domingo 20/12/2026 23:59**.
 
 ---
 
+## Fase 4 — Panel Co-Work ✅ (20/12/2026)
+
+**Hecho (Antigravity con prompts de Claude; revisión de diffs por Claude):**
+
+- Panel Co-Work en React sobre el frontend existente (Vite + maplibre-gl), en
+  `frontend/src/components/cowork/` (`CoWorkPanel`, `HitlDiffCard`, `AuditTable`,
+  `SkeletonNotice`), cliente HTTP del puente en `frontend/src/lib/coworkApi.mjs`,
+  selección múltiple en `MapView.jsx`, estado en `App.jsx`, estilos en `styles.css`.
+- Zero Blind Buttons: el panel NO escribe; solo consume el puente por HTTP
+  (`/health`, `/cowork/campaign/{id}`, `/cowork/intent`, `/cowork/approve`). Las
+  mutaciones nacen como propuesta con diff y se aplican solo tras la aprobación del
+  líder (aplica el `json_patch` del COMMITTED en el estado del cliente).
+- Barra de rol (analista1 / lider1), selección múltiple con chips, 6 quick-actions,
+  intención libre + vista, tarjeta de diff con cuenta regresiva, tabla de auditoría
+  (solo lectura), aviso de skeleton, y bloqueo total en 503.
+- Proxy de Vite (`vite.config.js`) para `/cowork` y `/health` → `VITE_BRIDGE_URL`
+  (por defecto `http://10.0.0.25:8080`), sin CORS.
+- `GET /cowork/campaign/{id}` (solo lectura) agregado al puente para que el panel
+  pinte la lista corta.
+
+**Verificado:**
+
+- 19/19 tests del frontend (`node --test src/lib/*.test.mjs`: 11 scoring + 8 coworkApi)
+  y `npm run build` sin errores.
+- Prueba en el navegador (Claude in Chrome) contra el puente vivo: `/health` OK,
+  carga de CMP-001, selección múltiple de celdas mars_base, propuesta
+  `planificar_campana`, cambio a líder y **aprobación → COMMITTED**. En la base:
+  `campaign_items` de CMP-001 con las celdas en `shortlisted` y `audit_trace` con la
+  cadena `proposal → decision → commit` (analista1 propone, lider1 aprueba).
+- Revisión de diffs (Filtro Gandalf aplicado al panel): PASA. El commit `eed5635`
+  toca solo `frontend/` (no `backend/`, `cowork/`, `contracts/` ni `db/`).
+
+**Menor (no bloquea; copy/UX para pulir):**
+
+- Etiquetas: "Sumar una campaña" → "Sumar a la campaña"; "Pendiente máximo" →
+  "Pendiente máxima".
+- El preset del mapa debe coincidir con el perfil de la campaña antes de seleccionar
+  celdas (si no, el puente devuelve "celda inexistente"); el panel ya avisa y ofrece
+  "Ir a <perfil>". Se podría auto-cambiar o bloquear la selección de otro perfil.
+- La intención bloquea hasta ~30 s cuando Ollama arranca en frío (latencia de la VM
+  100, no del panel); dejar Ollama caliente o ajustar `max_tokens`/timeout del
+  `llm_router` en la fase 5.
+- `vite.config.js` usa `base: './'` con un comentario que menciona GitHub Pages
+  (fuera de alcance); no se agregó ningún workflow de Pages. Conviene quitar esa
+  referencia del comentario.
+
+---
+
 ## Decisiones y respuestas (del documento de diseño)
 
 - Nombre del repo nuevo: `analog-finder-cowork-utn` (propuesta a confirmar).
@@ -168,13 +216,14 @@ Cierre de la entrega: **domingo 20/12/2026 23:59**.
 
 ---
 
-## Próxima fase — Fase 4: Panel Co-Work
+## Próxima fase — Fase 5: Filtro Gandalf
 
-Lo arma Antigravity con prompts que prepara Claude, sobre el frontend React original:
-selección en el mapa, caja de intención, tarjeta de diff, aprobación solo para el líder,
-cambio de rol. El puente ya expone `POST /cowork/intent` y `POST /cowork/approve`; el
-panel consume esas rutas. **Parada:** flujo completo en el navegador.
+`test_filtro_gandalf.py` ampliado + capturas + `audit_trace.jsonl` + auditoría final
+de claves → 4/4 pruebas con exit code 0. Acá también conviene dejar Ollama caliente o
+ajustar `max_tokens`/timeout del `llm_router` para la demo con LLM real (y evidenciar
+el fallback Ollama→Groq, Prueba 4, si está la `GROQ_API_KEY`).
 
 Para levantar el stack de co-work en la VM 201:
 `docker compose --profile cowork up -d mcp bridge` (puente en `:8080`, MCP en `:8765`).
-Tests: `docker compose --profile cowork run --rm tests` (42/42).
+Tests del backend: `docker compose --profile cowork run --rm tests` (45/45).
+Panel (en la notebook): `cd frontend; npm run dev` (proxy a `http://10.0.0.25:8080`).
