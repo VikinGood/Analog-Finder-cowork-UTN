@@ -1,5 +1,5 @@
-// World map with ranked candidates and known analogs.
-// Portions generated with AI (Claude); reviewed by the team.
+// World map with ranked candidates, known analogs, and Co-Work multi-selection.
+// AI use disclosure: portions generated with AI (Claude, Gemini); reviewed by the team.
 import React, { useEffect, useRef } from 'react';
 import maplibregl from 'maplibre-gl';
 
@@ -20,8 +20,21 @@ const OSM_STYLE = {
 /**
  * layers: [{ key, label, rows: ranked rows, className }]
  * knownAnalogs: [{ name, lat, lon }]
+ * coworkSelectedIds: string[] (cells selected for Co-Work proposals)
+ * selectionMode: boolean (click toggles Co-Work selection instead of single pick)
+ * onToggleCoworkSelect: (cellId: string) => void
+ * campaignItemsByCell: Record<string, { status: string, reason?: string }> (committed only)
  */
-export default function MapView({ layers, knownAnalogs, selectedKey, onSelect }) {
+export default function MapView({
+  layers,
+  knownAnalogs,
+  selectedKey,
+  onSelect,
+  coworkSelectedIds = [],
+  selectionMode = false,
+  onToggleCoworkSelect,
+  campaignItemsByCell = {},
+}) {
   const ref = useRef(null);
   const mapRef = useRef(null);
   const markersRef = useRef([]);
@@ -48,6 +61,8 @@ export default function MapView({ layers, knownAnalogs, selectedKey, onSelect })
     markersRef.current.forEach((m) => m.remove());
     markersRef.current = [];
 
+    const coworkSet = new Set(coworkSelectedIds);
+
     for (const k of knownAnalogs || []) {
       const el = document.createElement('div');
       el.className = 'marker-known';
@@ -59,20 +74,42 @@ export default function MapView({ layers, knownAnalogs, selectedKey, onSelect })
       for (const row of layer.rows) {
         const p = row.feature.properties;
         const key = `${layer.key}:${p.cell_id}`;
+        const isCoworkSelected = coworkSet.has(p.cell_id);
+        const campItem = campaignItemsByCell[p.cell_id];
+        const campClass = campItem?.status ? `campaign-${campItem.status}` : '';
         const el = document.createElement('button');
         el.type = 'button';
-        el.className = `marker ${layer.className} ${row.both ? 'both' : ''} ${selectedKey === key ? 'selected' : ''}`;
+        el.className = [
+          'marker',
+          layer.className,
+          row.both ? 'both' : '',
+          selectedKey === key ? 'selected' : '',
+          isCoworkSelected ? 'cowork-selected' : '',
+          campClass,
+        ]
+          .filter(Boolean)
+          .join(' ');
         el.textContent = row.rank;
         el.style.setProperty('--score', row.total.toFixed(3));
-        el.title = `${layer.label} #${row.rank} · score ${row.total.toFixed(2)} · ${p.lat_center.toFixed(2)}, ${p.lon_center.toFixed(2)}`;
+        const extra = [
+          isCoworkSelected ? 'Co-Work seleccionada' : '',
+          campItem?.status === 'shortlisted' ? 'En campaña' : campItem?.status === 'excluded' ? 'Excluida' : '',
+        ]
+          .filter(Boolean)
+          .join(' · ');
+        el.title = `${layer.label} #${row.rank} · ${p.cell_id} · score ${row.total.toFixed(2)} · ${p.lat_center.toFixed(2)}, ${p.lon_center.toFixed(2)}${extra ? ` · ${extra}` : ''}`;
         el.addEventListener('click', (e) => {
           e.stopPropagation();
+          if (onToggleCoworkSelect && (selectionMode || e.shiftKey || e.ctrlKey || e.metaKey)) {
+            onToggleCoworkSelect(p.cell_id);
+            return;
+          }
           onSelect(key, layer.key, row);
         });
         markersRef.current.push(new maplibregl.Marker({ element: el }).setLngLat([p.lon_center, p.lat_center]).addTo(map));
       }
     }
-  }, [layers, knownAnalogs, selectedKey, onSelect]);
+  }, [layers, knownAnalogs, selectedKey, onSelect, coworkSelectedIds, selectionMode, onToggleCoworkSelect, campaignItemsByCell]);
 
   // Frame the candidates whenever the ranked set changes (not when a marker is selected).
   useEffect(() => {
@@ -85,5 +122,12 @@ export default function MapView({ layers, knownAnalogs, selectedKey, onSelect })
     map.fitBounds(b, { padding: 60, maxZoom: 4, duration: 600 });
   }, [layers]);
 
-  return <div ref={ref} className="map" role="region" aria-label="World map of candidate analog sites" />;
+  return (
+    <div
+      ref={ref}
+      className={`map ${selectionMode ? 'map-selecting' : ''}`}
+      role="region"
+      aria-label="World map of candidate analog sites"
+    />
+  );
 }

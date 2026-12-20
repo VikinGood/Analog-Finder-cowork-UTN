@@ -1,8 +1,9 @@
-// Planetary Twin AI Explorer — main view.
-// Portions generated with AI (Claude); reviewed by the team.
+// Planetary Twin AI Explorer — main view with Analog Finder Co-Work panel.
+// AI use disclosure: portions generated with AI (Claude, Gemini); reviewed by the team.
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import MapView from './components/MapView.jsx';
 import CandidateCard from './components/CandidateCard.jsx';
+import CoWorkPanel from './components/cowork/CoWorkPanel.jsx';
 import { loadCollection, loadMeta, loadValidation } from './lib/data.js';
 import { overlap, rankCandidates, targetsAreEquivalent } from './lib/scoring.mjs';
 import { FAMILIES } from './lib/activities.js';
@@ -33,6 +34,11 @@ export default function App() {
   const [excludeKnown, setExcludeKnown] = useState(true);
   const [picked, setPicked] = useState(null); // { key, presetKey, row }
   const [validation, setValidation] = useState(null);
+  const [coworkSelectedIds, setCoworkSelectedIds] = useState([]);
+  const [selectionMode, setSelectionMode] = useState(false);
+  const [coworkOpen, setCoworkOpen] = useState(true);
+  const [campaignState, setCampaignState] = useState(null);
+  const [bridgeHealth, setBridgeHealth] = useState({ operational: false, checking: true });
 
   useEffect(() => {
     loadValidation().then(setValidation);
@@ -100,6 +106,56 @@ export default function App() {
 
   const onSelect = useCallback((key, pk, row) => setPicked({ key, presetKey: pk, row }), []);
 
+  const toggleCoworkCell = useCallback((cellId) => {
+    if (!cellId) return;
+    setCoworkSelectedIds((prev) =>
+      prev.includes(cellId) ? prev.filter((id) => id !== cellId) : [...prev, cellId]
+    );
+  }, []);
+
+  const addCoworkCell = useCallback((cellId) => {
+    if (!cellId) return;
+    setCoworkSelectedIds((prev) => (prev.includes(cellId) ? prev : [...prev, cellId]));
+  }, []);
+
+  const removeCoworkCell = useCallback((cellId) => {
+    setCoworkSelectedIds((prev) => prev.filter((id) => id !== cellId));
+  }, []);
+
+  const clearCoworkSelection = useCallback(() => setCoworkSelectedIds([]), []);
+
+  const campaignItemsByCell = useMemo(() => {
+    const map = {};
+    for (const item of campaignState?.items || []) {
+      if (item?.cell_id) map[item.cell_id] = item;
+    }
+    return map;
+  }, [campaignState]);
+
+  const activePresetKey = mode === 'compare' ? presetKey(body, 'base') : presetKey(body, mode);
+  const activeTargetId =
+    (picked && selection[picked.presetKey]?.targetId) || selection[activePresetKey]?.targetId || '';
+
+  const availableTargets = useMemo(() => {
+    if (!meta?.presets) return [];
+    const seen = new Set();
+    const out = [];
+    const orderedKeys = [
+      activePresetKey,
+      ...Object.keys(meta.presets).filter((k) => k !== activePresetKey),
+    ];
+    for (const k of orderedKeys) {
+      const p = meta.presets[k];
+      if (!p) continue;
+      for (const t of p.targets || []) {
+        if (seen.has(t.id)) continue;
+        seen.add(t.id);
+        out.push({ id: t.id, name: t.name, presetKey: k });
+      }
+    }
+    return out;
+  }, [meta, activePresetKey]);
+
   // Keep the open card in sync with re-ranking; close it if the cell left the list.
   useEffect(() => {
     if (!picked) return;
@@ -152,6 +208,19 @@ export default function App() {
             </button>
           ))}
         </div>
+        <button
+          type="button"
+          className={`cw-toggle-btn ${coworkOpen ? 'on' : ''}`}
+          aria-pressed={coworkOpen}
+          onClick={() => setCoworkOpen((v) => !v)}
+        >
+          <span
+            className={`cw-mini-dot ${bridgeHealth.checking ? 'checking' : bridgeHealth.operational ? 'up' : 'down'}`}
+            aria-hidden="true"
+          />
+          Panel Co-Work
+          {coworkSelectedIds.length > 0 && <span className="cw-count-pill">{coworkSelectedIds.length}</span>}
+        </button>
       </header>
 
       <div className="layout">
@@ -261,6 +330,10 @@ export default function App() {
             knownAnalogs={meta.known_analogs}
             selectedKey={picked?.key}
             onSelect={onSelect}
+            coworkSelectedIds={coworkSelectedIds}
+            selectionMode={selectionMode}
+            onToggleCoworkSelect={toggleCoworkCell}
+            campaignItemsByCell={campaignItemsByCell}
           />
           {mode === 'compare' && ranked.overlapCount !== undefined && (
             <p className="compare-note">
@@ -284,16 +357,41 @@ export default function App() {
                     {r?.rows.map((row) => {
                       const fp = row.feature.properties;
                       const key = `${k}:${fp.cell_id}`;
+                      const isCoworkSelected = coworkSelectedIds.includes(fp.cell_id);
+                      const campItem = campaignItemsByCell[fp.cell_id];
                       return (
-                        <li key={fp.cell_id}>
+                        <li key={fp.cell_id} className="row-li">
                           <button
                             type="button"
-                            className={`row ${picked?.key === key ? 'on' : ''}`}
-                            onClick={() => onSelect(key, k, row)}
+                            className={`row-cw-pick ${isCoworkSelected ? 'on' : ''}`}
+                            aria-pressed={isCoworkSelected}
+                            title={isCoworkSelected ? `Quitar ${fp.cell_id} de Co-Work` : `Seleccionar ${fp.cell_id} para Co-Work`}
+                            onClick={() => toggleCoworkCell(fp.cell_id)}
+                          >
+                            {isCoworkSelected ? '✓' : '+'}
+                          </button>
+                          <button
+                            type="button"
+                            className={`row ${picked?.key === key ? 'on' : ''} ${isCoworkSelected ? 'cowork-on' : ''}`}
+                            onClick={(e) => {
+                              if (selectionMode || e.shiftKey || e.ctrlKey || e.metaKey) {
+                                toggleCoworkCell(fp.cell_id);
+                                return;
+                              }
+                              onSelect(key, k, row);
+                            }}
                           >
                             <span className="rank">{row.rank}</span>
                             <span className="row-main">
-                              <span>{fp.region_hint || fp.cell_id}</span>
+                              <span>
+                                {fp.region_hint || fp.cell_id}
+                                {campItem?.status === 'shortlisted' && (
+                                  <span className="cw-row-badge shortlisted">en campaña</span>
+                                )}
+                                {campItem?.status === 'excluded' && (
+                                  <span className="cw-row-badge excluded">excluida</span>
+                                )}
+                              </span>
                               <span className="muted small">
                                 {fp.lat_center.toFixed(2)}°, {fp.lon_center.toFixed(2)}° · {(fp.environment_tags || []).join(', ') || 'no tags'}
                                 {row.both ? ' · in both lists' : ''}
@@ -311,16 +409,42 @@ export default function App() {
           </div>
         </main>
 
-        {picked && meta.presets[picked.presetKey] && (
-          <CandidateCard
-            row={picked.row}
-            preset={meta.presets[picked.presetKey]}
-            presetKey={picked.presetKey}
-            target={meta.presets[picked.presetKey].targets.find((t) => t.id === selection[picked.presetKey].targetId)}
-            charNames={charNames}
-            cannotReproduce={meta.cannot_reproduce?.[meta.presets[picked.presetKey].body] || picked.row.feature.properties.cannot_reproduce || []}
-            onClose={() => setPicked(null)}
-          />
+        {(picked || coworkOpen) && (
+          <div className="right-dock">
+            {picked && meta.presets[picked.presetKey] && (
+              <CandidateCard
+                row={picked.row}
+                preset={meta.presets[picked.presetKey]}
+                presetKey={picked.presetKey}
+                target={meta.presets[picked.presetKey].targets.find((t) => t.id === selection[picked.presetKey].targetId)}
+                charNames={charNames}
+                cannotReproduce={meta.cannot_reproduce?.[meta.presets[picked.presetKey].body] || picked.row.feature.properties.cannot_reproduce || []}
+                onClose={() => setPicked(null)}
+              />
+            )}
+            {coworkOpen && (
+              <CoWorkPanel
+                selectedIds={coworkSelectedIds}
+                onRemoveSelectedId={removeCoworkCell}
+                onAddSelectedId={addCoworkCell}
+                onClearSelectedIds={clearCoworkSelection}
+                selectionMode={selectionMode}
+                onToggleSelectionMode={() => setSelectionMode((v) => !v)}
+                picked={picked}
+                activePresetKey={activePresetKey}
+                activeTargetId={activeTargetId}
+                availableTargets={availableTargets}
+                onSwitchPreset={(b, m) => {
+                  setBody(b);
+                  setMode(m);
+                  setPicked(null);
+                }}
+                onCampaignStateChange={setCampaignState}
+                onHealthChange={setBridgeHealth}
+                onClose={() => setCoworkOpen(false)}
+              />
+            )}
+          </div>
         )}
       </div>
 
