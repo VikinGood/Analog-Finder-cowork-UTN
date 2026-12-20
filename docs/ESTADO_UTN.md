@@ -197,6 +197,44 @@ Cierre de la entrega: **domingo 20/12/2026 23:59**.
 
 ---
 
+## Fase 5 — Filtro Gandalf ✅ (20/12/2026)
+
+**Hecho (Claude; evidencia reproducible, sin ampliar funcionalidad):**
+
+- `cowork/tests/test_filtro_gandalf.py`: las **4 Pruebas del Filtro Gandalf** como
+  asserts con evidencia, reutilizando lo ya verde (puente, `skill_router`,
+  `service`/`repo` contra la base del compose, `audit`) y agregando la Prueba 4.
+  Suite total: **49/49 en verde, exit 0** (45 previos + 4 Pruebas Gandalf).
+  - P1 Cero botones ciegos: 503 con `MCP_ENABLED=false` y con el MCP caído (sin tool
+    calls), `bridge_ro` no puede escribir, y tabla antes/después (propuesta + rechazo
+    no mutan negocio; la propuesta/rechazo sí quedan como control).
+  - P2 Selección + skill: router determinista acierta 6 intenciones; misma selección
+    carga skills distintas; el prompt al LLM lleva solo las celdas seleccionadas.
+  - P3 Freno humano con diff: aprobado→COMMITTED, rechazo, autoaprobación, EXPIRED,
+    STALE, y valor inválido rechazado por Pydantic.
+  - P4 Trazabilidad + multi-proveedor: cadena selección→skill→tool→decisión→estado
+    con hash encadenado válido y **detección de alteración**; fallback Ollama caído→
+    respaldo (**SIMULADO**: no hay `GROQ_API_KEY` en la VM 201) + degradación a modo
+    determinista sin proveedor; escaneo del repo sin patrones de clave.
+- Ajuste de resiliencia en `cowork/llm_router.py` (acotado, retrocompatible): `timeout`
+  configurable por `LLM_TIMEOUT` y `keep_alive` para Ollama (solo ese proveedor), para
+  dejar el modelo caliente en la demo con LLM real. No cambia el camino determinista.
+- Evidencia en `cowork/evidencia/`:
+  - `pytest_filtro_gandalf.txt` — salida `-v -s` de las 4 Pruebas (4/4) con su evidencia.
+  - `audit_trace.jsonl` — cadena real de CMP-001 (proposal→decisión×2→commit, 4 filas);
+    `audit_export.txt` confirma **cadena de hash VÁLIDA** desde el génesis.
+  - `escaneo_claves.txt` — escaneo LIMPIO (0 coincidencias, 154 archivos; allowlist
+    `.env`, `.env.example`, `.githooks/pre-commit`).
+  - `capturas/` — **pendiente (manual, Guillermo)**: flujo selección→propuesta→
+    aprobación→COMMITTED, estado 503 y tabla de auditoría.
+
+**Prerequisito P4 — `GROQ_API_KEY`:** **ausente/vacía** en el `.env` de la VM 201. P4 se
+evidenció con fallback **SIMULADO** (marcado como tal). Con la key real en el `.env` se
+puede re-evidenciar el fallback Ollama→Groq real, sin cambios de código.
+
+**Nota (fuera de alcance):** hay un `.github/workflows/pages.yml` **sin trackear** en la
+copia de la VM. GitHub Pages está fuera de alcance (regla 9); **no se commiteó**.
+
 ## Decisiones y respuestas (del documento de diseño)
 
 - Nombre del repo nuevo: `analog-finder-cowork-utn` (propuesta a confirmar).
@@ -209,21 +247,21 @@ Cierre de la entrega: **domingo 20/12/2026 23:59**.
 
 - [ ] **Datos del `.env` de la VM 201 para la demo con LLM real** (no bloquean la fase 3,
       que corre en modo determinista): **IP real de la VM 100** (Ollama en la LAN,
-      `OLLAMA_BASE_URL`, puerto 11434) y **`GROQ_API_KEY`**. Con eso, la cadena
-      Ollama→Groq y el fallback multi-proveedor (Prueba 4) se evidencian en la fase 5.
+      `OLLAMA_BASE_URL`, puerto 11434) y **`GROQ_API_KEY`**. En fase 5 el fallback
+      multi-proveedor (Prueba 4) se evidenció en modo **SIMULADO**; la `GROQ_API_KEY` sigue
+      ausente en la VM 201 (con la key real se re-evidencia Ollama→Groq, sin tocar código).
 - [x] Deploy de la fase 2 en la VM 201 (clave ssh autorizada; 26/26 en verde en la VM).
 - [x] 503 del puente (`MCP_ENABLED=false` / MCP caído) — cerrado en la fase 3.
 
 ---
 
-## Próxima fase — Fase 5: Filtro Gandalf
+## Próxima fase — Fase 6: Informe y entrega
 
-`test_filtro_gandalf.py` ampliado + capturas + `audit_trace.jsonl` + auditoría final
-de claves → 4/4 pruebas con exit code 0. Acá también conviene dejar Ollama caliente o
-ajustar `max_tokens`/timeout del `llm_router` para la demo con LLM real (y evidenciar
-el fallback Ollama→Groq, Prueba 4, si está la `GROQ_API_KEY`).
+Fase 5 cerrada: `test_filtro_gandalf.py` (4 Pruebas), suite **49/49 exit 0**, evidencia en
+`cowork/evidencia/` (falta solo `capturas/`, manual). Falta: informe 15–20 páginas +
+README + subida al campus.
 
-Para levantar el stack de co-work en la VM 201:
+Para reproducir en la VM 201:
 `docker compose --profile cowork up -d mcp bridge` (puente en `:8080`, MCP en `:8765`).
-Tests del backend: `docker compose --profile cowork run --rm tests` (45/45).
+Tests del backend: `docker compose --profile cowork run --rm tests` (49/49).
 Panel (en la notebook): `cd frontend; npm run dev` (proxy a `http://10.0.0.25:8080`).

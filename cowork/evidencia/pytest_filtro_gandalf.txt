@@ -1,0 +1,143 @@
+ Container analog_utn_db Running 
+ Container analog_utn_db Waiting 
+ Container analog_utn_db Healthy 
+ Container analog-finder-cowork-utn-tests-run-11910e89697c Creating 
+ Container analog-finder-cowork-utn-tests-run-11910e89697c Created 
+============================= test session starts ==============================
+platform linux -- Python 3.12.16, pytest-9.2.0, pluggy-1.7.0
+rootdir: /repo/cowork
+configfile: pytest.ini
+plugins: anyio-4.16.0, platformdirs-4.16.0
+collected 4 items
+
+cowork/tests/test_filtro_gandalf.py 
+[EVIDENCIA P1] Cero botones ciegos: sin camino de escritura fuera del MCP
+{
+  "http_503_flag_apagado": 503,
+  "http_503_mcp_caido_intent": 503,
+  "http_503_mcp_caido_approve": 503,
+  "tool_calls_con_mcp_caido": [],
+  "bridge_ro_insert": "InsufficientPrivilege (denegado)",
+  "tabla_antes_despues": {
+    "antes": {
+      "campaign_items": 0,
+      "cells": 4361,
+      "proposals": 0
+    },
+    "campaign_items_tras_propuesta": 0,
+    "despues": {
+      "campaign_items": 0,
+      "cells": 4361,
+      "proposals": 1
+    }
+  }
+}
+.
+[EVIDENCIA P2] La seleccion elige la skill y el LLM solo ve lo seleccionado
+{
+  "router_6_intenciones": [
+    {
+      "intent": "sumá estas celdas a la campaña",
+      "view": "mapa_candidatos",
+      "skill": "planificar_campana"
+    },
+    {
+      "intent": "aplicá pendiente máxima de 15 grados",
+      "view": "campana",
+      "skill": "planificar_campana"
+    },
+    {
+      "intent": "regenerá la interpretación del sitio",
+      "view": "ficha_sitio",
+      "skill": "curar_interpretacion"
+    },
+    {
+      "intent": "publicá la ficha",
+      "view": "catalogo",
+      "skill": "curar_interpretacion"
+    },
+    {
+      "intent": "compará estos candidatos, ¿qué riesgos hay?",
+      "view": "mapa_candidatos",
+      "skill": "auditar_candidatos"
+    },
+    {
+      "intent": "cargué una muestra de campo",
+      "view": "ficha_sitio",
+      "skill": "registrar_nota_campo"
+    }
+  ],
+  "misma_seleccion_distintas_skills": [
+    "auditar_candidatos",
+    "curar_interpretacion",
+    "planificar_campana"
+  ],
+  "skill_cargada": "planificar_campana",
+  "celdas_al_llm": [
+    "E_-23.875_-69.125",
+    "E_-24.125_-69.375"
+  ],
+  "celda_no_seleccionada_en_prompt": false
+}
+.
+[EVIDENCIA P3] Toda mutacion pasa por propuesta (diff) y aprobacion del lider
+{
+  "pydantic_valor_invalido": "ValidationError",
+  "aprobado": "COMMITTED",
+  "autoaprobacion": "AWAITING_HUMAN_APPROVAL",
+  "rechazo": "CANCELLED_BY_HUMAN",
+  "expired": "EXPIRED",
+  "stale": "STALE"
+}
+.
+[EVIDENCIA P4] Cadena seleccion->skill->tool->decision->estado con hash encadenado
+{
+  "filas_auditoria": 3,
+  "etapas": [
+    "proposal",
+    "decision",
+    "commit"
+  ],
+  "cadena_valida": true,
+  "alteracion_detectada": true
+}
+
+[EVIDENCIA P4] Fallback Ollama caido -> respaldo (SIMULADO, sin GROQ real)
+{
+  "cadena_proveedores": [
+    "ollama",
+    "groq"
+  ],
+  "orden_de_intentos": [
+    "ollama",
+    "groq"
+  ],
+  "proveedor_que_respondio": "groq",
+  "ui_no_se_rompe": true,
+  "sin_proveedor_degrada_a_determinista": true,
+  "nota": "SIMULADO: GROQ_API_KEY ausente en la VM 201; se evidencia la logica de fallback."
+}
+
+[EVIDENCIA P4] Escaneo del repo sin patrones de clave
+{
+  "fuente_de_archivos": "walk",
+  "archivos_escaneados": 154,
+  "coincidencias": 0,
+  "patrones": [
+    "(prefijos de proveedores + contrasenas PG)"
+  ],
+  "exclusiones": [
+    ".env",
+    ".env.example",
+    ".githooks/pre-commit"
+  ]
+}
+.
+
+=============================== warnings summary ===============================
+../usr/local/lib/python3.12/site-packages/_pytest/cacheprovider.py:487
+  /usr/local/lib/python3.12/site-packages/_pytest/cacheprovider.py:487: PytestCacheWarning: could not create cache path /repo/cowork/.pytest_cache/v/cache/nodeids: [Errno 30] Read-only file system: '/repo/cowork/pytest-cache-files-n7uk0awh'
+    config.cache.set("cache/nodeids", sorted(str(n) for n in self.cached_nodeids))
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+========================= 4 passed, 1 warning in 0.83s =========================

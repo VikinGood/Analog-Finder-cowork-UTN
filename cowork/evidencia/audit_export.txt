@@ -1,0 +1,8 @@
+ Container analog_utn_db Running 
+ Container analog_utn_db Waiting 
+ Container analog_utn_db Healthy 
+ Container analog-finder-cowork-utn-tests-run-0bac9e437941 Creating 
+ Container analog-finder-cowork-utn-tests-run-0bac9e437941 Created 
+CMP-001 poblada: celdas E_+11.875_+41.625, E_+11.875_+42.125 -> estado final COMMITTED
+Exportadas 4 filas a /out/audit_trace.jsonl
+Cadena de hash VALIDA (encadenada desde el genesis).

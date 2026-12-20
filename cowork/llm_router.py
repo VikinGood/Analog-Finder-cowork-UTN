@@ -50,7 +50,9 @@ class LLMRouter:
         self._groq_key = (env.get("GROQ_API_KEY") or "").strip()
         self._groq_model = (env.get("GROQ_MODEL") or "llama-3.3-70b-versatile").strip()
         self._groq_url = "https://api.groq.com/openai/v1"
-        self.timeout = timeout
+        self.timeout = float((env.get("LLM_TIMEOUT") or "").strip() or timeout)
+        # keep_alive de Ollama: mantiene el modelo caliente entre llamadas (demo).
+        self._ollama_keep_alive = (env.get("OLLAMA_KEEP_ALIVE") or "10m").strip()
 
     # --- configuración ------------------------------------------------------
     def _ollama_ok(self) -> bool:
@@ -83,6 +85,8 @@ class LLMRouter:
         payload = {"model": model, "messages": messages, "temperature": 0.2}
         if json_mode:
             payload["response_format"] = {"type": "json_object"}
+        if p.name == "ollama" and self._ollama_keep_alive:
+            payload["keep_alive"] = self._ollama_keep_alive
         headers = {"Content-Type": "application/json"}
         if p.api_key:
             headers["Authorization"] = f"Bearer {p.api_key}"

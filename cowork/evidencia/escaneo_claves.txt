@@ -1,0 +1,9 @@
+Escaneo de claves del repo - Analog Finder Co-Work (Entrega 2, fase 5)
+====================================================================
+Raiz escaneada         : /repo
+Archivos escaneados    : 154
+Patrones buscados      : prefijos de proveedores (Groq/OpenRouter/HF/Anthropic) + contrasenas PostgreSQL
+Allowlist (no es fuga) : .env, .env.example, .githooks/pre-commit
+Coincidencias          : 0
+
+RESULTADO: LIMPIO - sin patrones de clave en archivos versionables.
