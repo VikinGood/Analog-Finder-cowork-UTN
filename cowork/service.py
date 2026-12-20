@@ -373,7 +373,12 @@ class CoWorkService:
         return out
 
     def resource_proposals_pending(self) -> dict:
-        return {"pending": self.repo.list_pending_proposals()}
+        # Serializa cualquier datetime (expires_at/created_at) a texto: el recurso
+        # se expone por FastMCP (JSON) y un datetime crudo rompia /health -> 503.
+        pend = [{k: (v.isoformat() if hasattr(v, "isoformat") else v)
+                 for k, v in dict(p).items()}
+                for p in self.repo.list_pending_proposals()]
+        return {"pending": pend}
 
 
 def _as_dt(v):

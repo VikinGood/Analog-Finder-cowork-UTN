@@ -40,3 +40,5 @@ docs/*.mp3
 # El .env ya está ignorado arriba; el volumen de datos de Postgres es un
 # volumen con nombre de Docker, no una carpeta del repo.
 # Export de evidencia: audit_trace.jsonl SÍ se versiona (es parte de la entrega).
+.env.bak*
+.env.*.bak
