@@ -262,7 +262,7 @@ copia de la VM. GitHub Pages está fuera de alcance (regla 9); **no se commiteó
 
 ---
 
-## Próxima fase — Fase 6: Informe y entrega
+## (cerrada en la Fase 6) Nota de traspaso previa — Informe y entrega
 
 Fase 5 cerrada: `test_filtro_gandalf.py` (4 Pruebas), suite **50/50 exit 0**, evidencia en
 `cowork/evidencia/` (capturas incluidas). Falta: informe 15–20 páginas +
@@ -272,3 +272,44 @@ Para reproducir en la VM 201:
 `docker compose --profile cowork up -d mcp bridge` (puente en `:8080`, MCP en `:8765`).
 Tests del backend: `docker compose --profile cowork run --rm tests` (50/50).
 Panel (en la notebook): `cd frontend; npm run dev` (proxy a `http://10.0.0.25:8080`).
+
+---
+
+## Fase 6 — Informe y entrega ✅ (20/12/2026)
+
+**Hecho (Claude; no se amplió funcionalidad):**
+
+- **Informe final** (Claude Doc, exportable a PDF, castellano, con AI disclosure):
+  https://claude.ai/artifact/9oK2fJYGaGNYKcGzxDrLRG
+  14 secciones: resumen, contexto/consigna, alcance, arquitectura (con diagrama),
+  modelo de datos/roles/contratos, skills y enrutamiento, las 4 Pruebas del Filtro
+  Gandalf con su evidencia y las 3 capturas del panel, seguridad, el bug de
+  `proposals/pending` como hallazgo del propio Filtro Gandalf, decisiones y límites,
+  reproducibilidad, método de trabajo con IA + AI disclosure, conclusiones y anexo
+  de evidencia. Cada número sale de la evidencia del repo.
+- **README.md** reescrito: aviso no-NASA arriba, arquitectura, cómo levantar todo
+  (`docker compose up` / perfil cowork), cómo correr la suite (50/50) y qué cubre
+  cada prueba del Filtro Gandalf.
+
+**Pendientes menores resueltos al arrancar la fase:**
+
+- `.github/workflows/pages.yml` (sin trackear; GitHub Pages fuera de alcance, regla 9):
+  **eliminado** de la VM (`.github/` ya no existe).
+- Default obsoleto `GROQ_MODEL=llama-3.3-70b-versatile` (dado de baja en Groq):
+  actualizado a `openai/gpt-oss-20b` en la capa cowork (`.env.example` y
+  `cowork/llm_router.py`). No se tocó el código original reutilizado (`backend/`) ni
+  el fixture del test (deliberado).
+
+**Verificado:**
+
+- Suite **50/50 exit 0** re-confirmada tras los cambios de default
+  (`docker compose --profile cowork run --rm tests`).
+
+**Pendiente (lo hace Guillermo):**
+
+- Subida al campus UTN: exportar el informe a PDF desde el Claude Doc y subir el PDF
+  + el link del repo (`VikinGood/Analog-Finder-cowork-UTN`).
+- (Opcional) Citar la fuente del ejemplo de pendiente de 15° para rovers, hoy marcada
+  UNVERIFIED en el informe.
+
+Fase 6 cierra la Entrega 2.

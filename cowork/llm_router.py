@@ -48,7 +48,7 @@ class LLMRouter:
         self._ollama_model = (env.get("OLLAMA_MODEL") or "qwen2.5:7b").strip()
         self._ollama_router = (env.get("OLLAMA_ROUTER_MODEL") or "qwen2.5:3b").strip()
         self._groq_key = (env.get("GROQ_API_KEY") or "").strip()
-        self._groq_model = (env.get("GROQ_MODEL") or "llama-3.3-70b-versatile").strip()
+        self._groq_model = (env.get("GROQ_MODEL") or "openai/gpt-oss-20b").strip()
         self._groq_url = "https://api.groq.com/openai/v1"
         self.timeout = float((env.get("LLM_TIMEOUT") or "").strip() or timeout)
         # keep_alive de Ollama: mantiene el modelo caliente entre llamadas (demo).
