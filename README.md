@@ -10,6 +10,8 @@
 Space Logistics team, NASA Space Apps Challenge 2026. Autoría de la Entrega 2:
 Guillermo Pablo Sardón.
 
+Repositorio: https://github.com/VikinGood/Analog-Finder-cowork-UTN
+
 ---
 
 ## Qué es esto
@@ -78,7 +80,8 @@ npm install
 npm run dev        # Vite; proxy de /cowork y /health a http://10.0.0.25:8080 (VITE_BRIDGE_URL)
 ```
 
-Sin claves de IA, el sistema funciona igual en modo determinista.
+En la demo en vivo, `llm_router` opera con Groq (`openai/gpt-oss-20b`); sin claves
+de IA, el sistema funciona igual en modo determinista.
 
 ## Cómo correr las pruebas
 
